@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Квест-симулятор: Захист інформації та Криптографія (Уроки 7–8)</title>
+    <style>
+        :root {
+            --bg-main: #090d16;
+            --bg-panel: #111827;
+            --bg-terminal: #030712;
+            --accent-cyan: #06b6d4;
+            --accent-emerald: #10b981;
+            --accent-rose: #f43f5e;
+            --accent-amber: #f59e0b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --border-color: #1e293b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-main);
+            background-image:
+                radial-gradient(circle at 15% 20%, rgba(6, 182, 212, 0.09) 0%, transparent 40%),
+                radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.08) 0%, transparent 40%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+
+        .quest-wrapper {
+            width: 100%;
+            max-width: 860px;
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.7);
+            overflow: hidden;
+        }
+
+        /* Верхня панель стану */
+        .hud-bar {
+            background: #0b0f19;
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .system-badge {
+            font-family: 'Consolas', monospace;
+            font-size: 0.9rem;
+            color: var(--accent-cyan);
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .hud-metrics {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            font-size: 0.92rem;
+        }
+
+        .audio-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 6px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: 0.2s;
+        }
+
+        .audio-btn:hover {
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 5px;
+            background: #030712;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--accent-cyan), var(--accent-emerald));
+            transition: width 0.35s ease;
+        }
+
+        /* Екрани */
+        .screen {
+            padding: 32px;
+            animation: fadeIn 0.35s ease;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            margin-bottom: 14px;
+            line-height: 1.3;
+        }
+
+        p {
+            color: var(--text-secondary);
+            line-height: 1.6;
+            margin-bottom: 18px;
+        }
+
+        /* Консоль симулятора */
+        .terminal-window {
+            background: var(--bg-terminal);
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            margin-bottom: 22px;
+            overflow: hidden;
+        }
+
+        .terminal-header {
+            background: #161e2e;
+            padding: 8px 14px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-family: 'Consolas', monospace;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+        .dot-r { background: #ef4444; }
+        .dot-y { background: #f59e0b; }
+        .dot-g { background: #10b981; }
+
+        .terminal-body {
+            padding: 16px 18px;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.92rem;
+            color: #38bdf8;
+            line-height: 1.55;
+        }
+
+        .terminal-body span.cmd {
+            color: var(--accent-emerald);
+            font-weight: bold;
+        }
+
+        .terminal-body span.warn {
+            color: var(--accent-amber);
+        }
+
+        .question-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+            line-height: 1.45;
+        }
+
+        /* Варіанти відповідей */
+        .answers-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .answer-option {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 15px 18px;
+            border-radius: 10px;
+            text-align: left;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .answer-option:hover:not(:disabled) {
+            background: rgba(6, 182, 212, 0.1);
+            border-color: var(--accent-cyan);
+            transform: translateX(4px);
+        }
+
+        .answer-option:disabled {
+            cursor: default;
+        }
+
+        .option-key {
+            min-width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.07);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Consolas', monospace;
+            font-weight: 700;
+            color: var(--accent-cyan);
+        }
+
+        .answer-option.is-correct {
+            background: rgba(16, 185, 129, 0.18);
+            border-color: var(--accent-emerald);
+        }
+
+        .answer-option.is-correct .option-key {
+            background: var(--accent-emerald);
+            color: #030712;
+        }
+
+        .answer-option.is-wrong {
+            background: rgba(244, 63, 94, 0.18);
+            border-color: var(--accent-rose);
+        }
+
+        .answer-option.is-wrong .option-key {
+            background: var(--accent-rose);
+            color: #fff;
+        }
+
+        /* Пояснення */
+        .feedback-banner {
+            margin-top: 20px;
+            padding: 15px 18px;
+            border-radius: 10px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            display: none;
+        }
+
+        .feedback-banner.show {
+            display: block;
+            animation: fadeIn 0.25s ease;
+        }
+
+        .feedback-banner.ok {
+            background: rgba(16, 185, 129, 0.12);
+            border-left: 4px solid var(--accent-emerald);
+            color: #a7f3d0;
+        }
+
+        .feedback-banner.fail {
+            background: rgba(244, 63, 94, 0.12);
+            border-left: 4px solid var(--accent-rose);
+            color: #fecdd3;
+        }
+
+        /* Кнопки */
+        .action-row {
+            margin-top: 24px;
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent-cyan), #0284c7);
+            color: #fff;
+            border: none;
+            padding: 13px 26px;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 16px rgba(6, 182, 212, 0.3);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 22px rgba(6, 182, 212, 0.45);
+        }
+
+        /* Екран результатів */
+        .result-center {
+            text-align: center;
+        }
+
+        .grade-ring {
+            width: 156px;
+            height: 156px;
+            border-radius: 50%;
+            border: 5px solid var(--accent-cyan);
+            margin: 22px auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: rgba(6, 182, 212, 0.08);
+            box-shadow: 0 0 32px rgba(6, 182, 212, 0.25);
+        }
+
+        .grade-number {
+            font-size: 2.9rem;
+            font-weight: 800;
+            line-height: 1;
+        }
+
+        .grade-max {
+            font-size: 0.85rem;
+            color: var(--accent-cyan);
+            margin-top: 6px;
+        }
+
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 24px 0;
+        }
+
+        .summary-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            padding: 14px;
+            border-radius: 10px;
+        }
+
+        .summary-card strong {
+            display: block;
+            font-size: 1.4rem;
+            margin-bottom: 4px;
+        }
+
+        .summary-card span {
+            font-size: 0.82rem;
+            color: var(--text-secondary);
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @media (max-width: 600px) {
+            .screen { padding: 20px; }
+            .summary-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="quest-wrapper">
+    <div class="hud-bar">
+        <div class="system-badge">🛡️ SEC_SIMULATOR // УРОКИ 7–8</div>
+        <div class="hud-metrics">
+            <span id="hud-progress" style="color: var(--text-secondary);">Завдання: 0 / 12</span>
+            <span id="hud-correct" style="color: var(--accent-emerald); font-weight: 600;">Вірно: 0</span>
+            <button class="audio-btn" id="toggle-sound">🔊 Звук: УВІМК</button>
+        </div>
+    </div>
+    <div class="progress-track">
+        <div class="progress-fill" id="progress-bar"></div>
+    </div>
+
+    <!-- СТАРТОВИЙ ЕКРАН -->
+    <div class="screen" id="start-screen">
+        <h1>🔐 Квест-симулятор: Захист інформації та Криптографія</h1>
+        <p>Вітаємо у центрі кібербезпеки! Твоє завдання — пройти <strong>12 практичних інцидентів</strong>, побудованих за матеріалами Уроків № 7 та № 8 (ідентифікація, автентифікація, авторизація, розмежування доступу та криптографічні алгоритми).</p>
+        <div class="terminal-window">
+            <div class="terminal-header">
+                <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+                <span>system_briefing.sh</span>
+            </div>
+            <div class="terminal-body">
+                <div><span class="cmd">$ init_protocol</span> --tasks=12 --max_grade=10</div>
+                <div>> Питання та варіанти відповідей перемішуються при кожному запуску.</div>
+                <div>> Після вибору відповіді система підсвітить правильний та хибний варіанти з поясненням.</div>
+                <div>> Фінальний результат переводиться у шкалу <span class="warn">від 0 до 10 балів</span>.</div>
+            </div>
+        </div>
+        <div class="action-row" style="justify-content: center;">
+            <button class="btn-primary" id="start-btn">Розпочати симуляцію 🚀</button>
+        </div>
+    </div>
+
+    <!-- ЕКРАН КВЕСТУ -->
+    <div class="screen hidden" id="quiz-screen">
+        <div class="terminal-window">
+            <div class="terminal-header">
+                <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+                <span id="scenario-file">incident_01.log</span>
+            </div>
+            <div class="terminal-body" id="scenario-text"></div>
+        </div>
+
+        <div class="question-title" id="question-text"></div>
+        <div class="answers-grid" id="answers-container"></div>
+        <div class="feedback-banner" id="feedback-banner"></div>
+
+        <div class="action-row">
+            <button class="btn-primary hidden" id="next-btn">Наступний інцидент ➔</button>
+        </div>
+    </div>
+
+    <!-- ЕКРАН РЕЗУЛЬТАТУ -->
+    <div class="screen hidden" id="result-screen">
+        <div class="result-center">
+            <h1>📊 Симуляцію завершено!</h1>
+            <p>Оцінювання знань з тем «Ідентифікація та автентифікація» і «Криптографічні методи захисту»</p>
+
+            <div class="grade-ring">
+                <div class="grade-number" id="final-grade">0.0</div>
+                <div class="grade-max">з 10 балів</div>
+            </div>
+
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <strong id="stat-correct" style="color: var(--accent-emerald);">0</strong>
+                    <span>Правильних відповідей</span>
+                </div>
+                <div class="summary-card">
+                    <strong id="stat-wrong" style="color: var(--accent-rose);">0</strong>
+                    <span>Помилкових відповідей</span>
+                </div>
+                <div class="summary-card">
+                    <strong id="stat-percent" style="color: var(--accent-cyan);">0%</strong>
+                    <span>Точність виконання</span>
+                </div>
+            </div>
+
+            <p id="verdict-text" style="color: var(--text-primary); font-weight: 500;"></p>
+
+            <div class="action-row" style="justify-content: center;">
+                <button class="btn-primary" id="restart-btn">🔄 Пройти квест ще раз</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- ЗВУКОВИЙ МОДУЛЬ (Web Audio API) ---
+    class SoundFX {
+        constructor() {
+            this.muted = false;
+            this.ctx = null;
+        }
+        init() {
+            if (!this.ctx) {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioCtx();
+            }
+            if (this.ctx.state === 'suspended') this.ctx.resume();
+        }
+        tone(freq, type, duration, delay = 0, gainVal = 0.14) {
+            if (this.muted) return;
+            this.init();
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+            gain.gain.setValueAtTime(gainVal, this.ctx.currentTime + delay);
+            gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(this.ctx.currentTime + delay);
+            osc.stop(this.ctx.currentTime + delay + duration);
+        }
+        click() { this.tone(620, 'sine', 0.07, 0, 0.1); }
+        correct() {
+            this.tone(523.25, 'sine', 0.12, 0, 0.15);
+            this.tone(659.25, 'sine', 0.12, 0.09, 0.15);
+            this.tone(783.99, 'triangle', 0.24, 0.18, 0.16);
+        }
+        wrong() {
+            this.tone(195, 'sawtooth', 0.18, 0, 0.13);
+            this.tone(145, 'sawtooth', 0.25, 0.14, 0.13);
+        }
+        complete() {
+            [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+                this.tone(f, 'triangle', 0.22, idx * 0.11, 0.15);
+            });
+        }
+    }
+    const sfx = new SoundFX();
+
+    // --- БАЗА З 12 ПИТАНЬ (УРОК 7 ТА УРОК 8) ---
+    const questData = [
+        {
+            file: "auth_gate_01.log",
+            scenario: `<span class="cmd">[AUTH_SERVICE]</span> Вхідний запит: користувач ввів у форму логін <code>student_11a@school.ua</code>.<br>Система перевіряє, чи існує такий запис у базі даних, ще до перевірки пароля.`,
+            question: "Який етап контролю доступу відбувається в момент, коли користувач називає себе системі за допомогою логіна або e-mail?",
+            options: [
+                { text: "Ідентифікація", correct: true },
+                { text: "Автентифікація", correct: false },
+                { text: "Авторизація", correct: false },
+                { text: "Дешифрування", correct: false }
+            ],
+            explanation: "Ідентифікація — це процедура розпізнавання суб'єкта за його ідентифікатором (логіном, e-mail, номером телефону) на питання «Хто там?»."
+        },
+        {
+            file: "kpp_check_02.log",
+            scenario: `<span class="cmd">[SECURITY_CHECK]</span> Користувач назвав свій ідентифікатор. Тепер система запитує: «Чим доведеш?» — і звіряє введений пароль (або відбиток пальця) з еталоном у базі.`,
+            question: "Як називається процес встановлення автентичності (справжності) користувача та перевірки, чи дійсно він є тим, за кого себе видає?",
+            options: [
+                { text: "Автентифікація", correct: true },
+                { text: "Ідентифікація", correct: false },
+                { text: "Авторизація", correct: false },
+                { text: "Хешування", correct: false }
+            ],
+            explanation: "Автентифікація (від англ. authentication — встановлення справжності) перевіряє відповідність особи пред'явленому ідентифікатору."
+        },
+        {
+            file: "door_unlock_03.log",
+            scenario: `<span class="cmd">[ACCESS_GRANTED]</span> Особу співробітника підтверджено. Система відкриває йому доступ до папки «Звіти» лише для читання, а до папки «Адмін» доступ заборонено.`,
+            question: "Яка процедура визначає права доступу користувача до ресурсів системи та надає повноваження після успішної перевірки справжності?",
+            options: [
+                { text: "Авторизація", correct: true },
+                { text: "Ідентифікація", correct: false },
+                { text: "Криптоаналіз", correct: false },
+                { text: "Біометрична реєстрація", correct: false }
+            ],
+            explanation: "Авторизація — це надання особі певних прав і повноважень на виконання дій у системі після успішної автентифікації."
+        },
+        {
+            file: "password_policy_04.log",
+            scenario: `<span class="cmd">[POLICY_AUDIT]</span> Перевірка надійності парольної автентифікації в корпоративній мережі. Виявлено застарілі паролі користувачів.`,
+            question: "Згідно з рекомендаціями з інформаційної безпеки, як часто потрібно змінювати паролі для підтримання їхньої ефективності?",
+            options: [
+                { text: "Не рідше ніж кожні 90 днів", correct: true },
+                { text: "Один раз на 5 років", correct: false },
+                { text: "Тільки після втрати комп'ютера", correct: false },
+                { text: "Щогодини під час роботи", correct: false }
+            ],
+            explanation: "Для розумної ефективності паролі мають містити не менше 6–8 символів, бути складними для вгадування та змінюватися не рідше ніж кожні 90 днів."
+        },
+        {
+            file: "hardware_token_05.log",
+            scenario: `<span class="cmd">[HARDWARE_KEY]</span> Для входу в банківську систему бухгалтер підключає до USB-порту спеціальний електронний ключ RSA SecurID із захищеною пам'яттю.`,
+            question: "До якого виду автентифікації належить використання смарт-карток та USB-токенів, і який їхній головний недолік?",
+            options: [
+                { text: "Апаратна автентифікація; головний недолік — висока ціна", correct: true },
+                { text: "Біометрична автентифікація; недолік — низька швидкість друку", correct: false },
+                { text: "Парольна автентифікація; недолік — неможливість копіювання", correct: false },
+                { text: "Голосова автентифікація; недолік — вплив освітлення", correct: false }
+            ],
+            explanation: "Смарт-картки та токени забезпечують апаратну автентифікацію: вона дуже надійна, але вимагає значних фінансових витрат на обладнання."
+        },
+        {
+            file: "biometrics_iris_06.log",
+            scenario: `<span class="cmd">[BIO_SCANNER]</span> На режимному об'єкті встановлюють найточніший біометричний сканер, де на зображення ока накладається спеціальна матриця штрих-кодів.`,
+            question: "Яка біометрична характеристика людини має найнижчу ймовірність випадкового збігу (навіть нижчу, ніж відбитки пальців)?",
+            options: [
+                { text: "Візерунок райдужної оболонки ока", correct: true },
+                { text: "Тембр і частота голосу", correct: false },
+                { text: "Тривимірна форма кисті руки", correct: false },
+                { text: "Спосіб рукописного підпису", correct: false }
+            ],
+            explanation: "Райдужна оболонка ока є унікальною для кожної людини, а ймовірність її збігу нижча, ніж у дактилоскопічних відбитків пальців."
+        },
+        {
+            file: "data_leak_07.log",
+            scenario: `<span class="warn">[ALERT_INCIDENT]</span> Служба безпеки зафіксувала безконтрольний вихід конфіденційних відомостей за межі кола осіб, яким вони були довірені.`,
+            question: "Як у сфері інформаційної безпеки називається такий безконтрольний вихід конфіденційної інформації?",
+            options: [
+                { text: "Витік інформації", correct: true },
+                { text: "Мандатне розмежування", correct: false },
+                { text: "Асиметричне шифрування", correct: false },
+                { text: "Двоетапна авторизація", correct: false }
+            ],
+            explanation: "Витік — це безконтрольний вихід конфіденційної інформації за межі організації чи кола довірених осіб через певні канали витоку."
+        },
+        {
+            file: "access_control_08.log",
+            scenario: `<span class="cmd">[ACL_MATRIX]</span> Власник файлу «Проєкт.docx» самостійно налаштував матрицю доступу, дозволивши колезі редагувати документ, а іншим — лише переглядати.`,
+            question: "Який метод розмежування доступу застосовано, якщо права доступу до ресурсу визначає сам його власник?",
+            options: [
+                { text: "Дискреційне розмежування доступу", correct: true },
+                { text: "Мандатне розмежування доступу", correct: false },
+                { text: "Потокове шифрування даних", correct: false },
+                { text: "Криптографічне хешування", correct: false }
+            ],
+            explanation: "При дискреційному розмежуванні права визначає власник об'єкта (через списки або матрицю доступу), тоді як при мандатному рівні секретності задаються примусово ззовні."
+        },
+        {
+            file: "cryptology_split_09.log",
+            scenario: `<span class="cmd">[CRYPTO_LAB]</span> Один відділ фахівців створює математичні алгоритми захисту повідомлень, а інший перевіряє їхню міцність, намагаючись розкрити шифр без ключа.`,
+            question: "Як називаються дві взаємопов'язані галузі науки криптології, що відповідають за захист (розробку шифрів) і напад (атаку на шифри)?",
+            options: [
+                { text: "Криптографія та криптоаналіз", correct: true },
+                { text: "Ідентифікація та авторизація", correct: false },
+                { text: "Хешування та стеганографія", correct: false },
+                { text: "Кодування та архівування", correct: false }
+            ],
+            explanation: "Криптологія складається з двох галузей: криптографії (розробка шифрів) і криптоаналізу (дослідження методів розкриття шифрів без знання ключа)."
+        },
+        {
+            file: "symmetric_cipher_10.log",
+            scenario: `<span class="cmd">[CIPHER_MODE: SYMMETRIC]</span> Антон зашифрував файл ключем «K_77» і надіслав його Богдану. Щоб відкрити файл, Богдан має використати той самий ключ «K_77».`,
+            question: "У чому полягає головний недолік симетричних алгоритмів шифрування?",
+            options: [
+                { text: "Необхідність передавати спільний секретний ключ обом сторонам захищеним каналом", correct: true },
+                { text: "Неможливість розшифрувати повідомлення навіть за наявності ключа", correct: false },
+                { text: "Використання відкритого ключа, який відомий усім користувачам мережі", correct: false },
+                { text: "Робота виключно з текстовими файлами розміром до 64 біт", correct: false }
+            ],
+            explanation: "У симетричних системах для шифрування і розшифрування потрібен один і той самий ключ, тому виникає ризик його перехоплення під час передачі."
+        },
+        {
+            file: "asymmetric_rsa_11.log",
+            scenario: `<span class="cmd">[RSA_EXCHANGE]</span> Антон хоче надіслати Богдану таємний лист без попередньої домовленості про пароль. У Богдана є пара ключів: відкритий (Public Key) і закритий (Private Key).`,
+            question: "Яким ключем Антон має зашифрувати лист для Богдана, і яким ключем Богдан його розшифрує?",
+            options: [
+                { text: "Антон шифрує відкритим ключем Богдана, а Богдан розшифровує своїм закритим ключем", correct: true },
+                { text: "Антон шифрує своїм закритим ключем, а Богдан розшифровує своїм відкритим ключем", correct: false },
+                { text: "Обидва використовують один і той самий відкритий ключ Богдана", correct: false },
+                { text: "Антон шифрує закритим ключем Богдана, а Богдан розшифровує відкритим ключем Антона", correct: false }
+            ],
+            explanation: "В асиметричній криптографії (RSA, ElGamal) відкритий ключ одержувача використовується всіма для шифрування, а розшифрувати повідомлення може лише власник закритого ключа."
+        },
+        {
+            file: "hash_md5_12.log",
+            scenario: `<span class="cmd">[INTEGRITY_CHECK]</span> Система перетворює файл довільного розміру на фіксовану бітову послідовність (наприклад, за алгоритмом MD5) для перевірки цілісності даних.`,
+            question: "Як називається однобічне (складнозворотне) перетворення масиву даних довільної довжини у вихідний рядок фіксованої довжини?",
+            options: [
+                { text: "Хешування (хеш-функція)", correct: true },
+                { text: "Симетричне блокове шифрування", correct: false },
+                { text: "Дешифрування з відкритим ключем", correct: false },
+                { text: "Двофакторна автентифікація", correct: false }
+            ],
+            explanation: "Хеш-функція — це однобічне перетворення вхідних даних довільної довжини у бітову послідовність фіксованої довжини, яку використовують для перевірки цілісності та зберігання паролів."
+        }
+    ];
+
+    // --- СТАН ГРИ ---
+    let activeQuestions = [];
+    let currentIdx = 0;
+    let correctCount = 0;
+
+    // --- DOM ЕЛЕМЕНТИ ---
+    const startScreen = document.getElementById('start-screen');
+    const quizScreen = document.getElementById('quiz-screen');
+    const resultScreen = document.getElementById('result-screen');
+
+    const hudProgress = document.getElementById('hud-progress');
+    const hudCorrect = document.getElementById('hud-correct');
+    const progressBar = document.getElementById('progress-bar');
+
+    const scenarioFile = document.getElementById('scenario-file');
+    const scenarioText = document.getElementById('scenario-text');
+    const questionText = document.getElementById('question-text');
+    const answersContainer = document.getElementById('answers-container');
+    const feedbackBanner = document.getElementById('feedback-banner');
+    const nextBtn = document.getElementById('next-btn');
+
+    // Функція перемішування Фішера — Єйтса
+    function shuffleArray(array) {
+        const arr = [...array];
+        for (let i = arr.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+    }
+
+    // Перемикач звуку
+    document.getElementById('toggle-sound').addEventListener('click', (e) => {
+        sfx.muted = !sfx.muted;
+        e.target.textContent = sfx.muted ? '🔇 Звук: ВИМК' : '🔊 Звук: УВІМК';
+        if (!sfx.muted) sfx.click();
+    });
+
+    // Старт та перезапуск
+    document.getElementById('start-btn').addEventListener('click', startGame);
+    document.getElementById('restart-btn').addEventListener('click', startGame);
+
+    function startGame() {
+        sfx.click();
+        activeQuestions = shuffleArray(questData);
+        currentIdx = 0;
+        correctCount = 0;
+        hudCorrect.textContent = 'Вірно: 0';
+
+        startScreen.classList.add('hidden');
+        resultScreen.classList.add('hidden');
+        quizScreen.classList.remove('hidden');
+
+        renderQuestion();
+    }
+
+    function renderQuestion() {
+        const q = activeQuestions[currentIdx];
+        const total = activeQuestions.length;
+
+        hudProgress.textContent = `Завдання: ${currentIdx + 1} / ${total}`;
+        progressBar.style.width = `${(currentIdx / total) * 100}%`;
+
+        scenarioFile.textContent = q.file;
+        scenarioText.innerHTML = q.scenario;
+        questionText.textContent = `${currentIdx + 1}. ${q.question}`;
+
+        feedbackBanner.className = 'feedback-banner';
+        feedbackBanner.textContent = '';
+        nextBtn.classList.add('hidden');
+        answersContainer.innerHTML = '';
+
+        // Перемішуємо варіанти відповідей
+        const shuffledOptions = shuffleArray(q.options);
+        const letters = ['A', 'B', 'C', 'D'];
+
+        shuffledOptions.forEach((opt, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'answer-option';
+            btn.innerHTML = `
+                <span class="option-key">${letters[idx]}</span>
+                <span>${opt.text}</span>
+            `;
+            btn.addEventListener('click', () => selectAnswer(btn, opt.correct, shuffledOptions, q.explanation));
+            answersContainer.appendChild(btn);
+        });
+    }
+
+    function selectAnswer(clickedBtn, isCorrect, allOptions, explanation) {
+        const buttons = answersContainer.querySelectorAll('.answer-option');
+        buttons.forEach(b => b.disabled = true);
+
+        if (isCorrect) {
+            sfx.correct();
+            clickedBtn.classList.add('is-correct');
+            correctCount++;
+            hudCorrect.textContent = `Вірно: ${correctCount}`;
+            feedbackBanner.textContent = `✅ Правильно! ${explanation}`;
+            feedbackBanner.className = 'feedback-banner show ok';
+        } else {
+            sfx.wrong();
+            clickedBtn.classList.add('is-wrong');
+            // Підсвічуємо правильну відповідь
+            buttons.forEach((btn, idx) => {
+                if (allOptions[idx].correct) {
+                    btn.classList.add('is-correct');
+                }
+            });
+            feedbackBanner.textContent = `❌ Неправильно! Правильний варіант виділено зеленим. ${explanation}`;
+            feedbackBanner.className = 'feedback-banner show fail';
+        }
+
+        nextBtn.textContent = (currentIdx === activeQuestions.length - 1)
+            ? 'Завершити та переглянути оцінку 🏁'
+            : 'Наступний інцидент ➔';
+        nextBtn.classList.remove('hidden');
+    }
+
+    nextBtn.addEventListener('click', () => {
+        sfx.click();
+        currentIdx++;
+        if (currentIdx < activeQuestions.length) {
+            renderQuestion();
+        } else {
+            finishGame();
+        }
+    });
+
+    function finishGame() {
+        sfx.complete();
+        const total = activeQuestions.length;
+        const wrongCount = total - correctCount;
+        const percent = Math.round((correctCount / total) * 100);
+        // Розрахунок оцінки за 10-бальною шкалою
+        const grade10 = ((correctCount / total) * 10).toFixed(1).replace('.0', '');
+
+        progressBar.style.width = '100%';
+        hudProgress.textContent = 'Завершено';
+
+        quizScreen.classList.add('hidden');
+        resultScreen.classList.remove('hidden');
+
+        document.getElementById('final-grade').textContent = grade10;
+        document.getElementById('stat-correct').textContent = correctCount;
+        document.getElementById('stat-wrong').textContent = wrongCount;
+        document.getElementById('stat-percent').textContent = `${percent}%`;
+
+        const verdict = document.getElementById('verdict-text');
+        if (grade10 >= 9) {
+            verdict.textContent = "🏆 Відмінний рівень підготовки! Ти впевнено володієш механізмами захисту доступу та принципами криптографії.";
+        } else if (grade10 >= 7) {
+            verdict.textContent = "👍 Добрий результат! Основні поняття засвоєно, але варто ще раз повторити деталі окремих криптоалгоритмів.";
+        } else if (grade10 >= 4) {
+            verdict.textContent = "⚠️ Середній рівень. Рекомендуємо повторити відмінності між ідентифікацією, автентифікацією та видами шифрування.";
+        } else {
+            verdict.textContent = "📘 Потрібно повторно опрацювати матеріали Уроків № 7 та № 8 і пройти симулятор ще раз.";
+        }
+    }
+</script>
+
+</body>
+</html>
